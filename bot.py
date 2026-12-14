@@ -24,6 +24,15 @@ ERROR_LOG_FILE = os.path.join(BASE_DIR, "bot_errors.log")
 # Ссылка на доступ к курсу после оплаты (заменить на реальную)
 COURSE_LINK = os.environ.get("COURSE_LINK", "https://t.me/Vssergo")
 
+# Бесплатные SFX-звуки перед покупкой
+SFX_LINK = "https://disk.yandex.ru/d/aafJDGT8mmMZqA"
+
+# Платёжные ссылки
+PAY_SPEED = "https://payform.ru/qndf6oF/"      # Speed Ramp 9900
+PAY_BUSINESS = "https://payform.ru/5udf6qO/"   # Ролики для бизнеса 14900
+PAY_COMBO = "https://payform.ru/47df6sP/"      # Комбо 19900
+MENTOR_LINK = "https://t.me/Vssergo?text=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D1%8F%20%D1%85%D0%BE%D1%87%D1%83%20%D0%BD%D0%B0%D1%83%D1%87%D0%B8%D1%82%D1%81%D1%8F%20%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D1%80%D0%B0%D1%81%D0%B8%D0%B2%D1%8B%D0%B5%20%D0%B8%20%D0%BF%D1%80%D0%BE%D0%B4%D0%B0%D1%8E%D1%89%D0%B8%D0%B5%20%D0%B2%D0%B8%D0%B4%D0%B5%D0%BE%20%D0%BF%D0%BE%D0%B4%20%D1%82%D0%B2%D0%BE%D0%B8%D0%BC%20%D0%BD%D0%B0%D1%81%D1%82%D0%B0%D0%B2%D0%BD%D0%B8%D1%87%D0%B5%D1%81%D1%82%D0%B2%D0%BE%D0%BC%20%21"
+
 # ---------- Логирование ----------
 LOG_FORMAT = logging.Formatter(
     "%(asctime)s %(levelname)s [%(name)s] %(message)s",
@@ -381,7 +390,7 @@ async def start_payment(call: types.CallbackQuery):
     user = data["users"].get(uid)
     course_key = (user or {}).get("course")
 
-    # В курсе Ролики для бизнеса — выдаём ролик
+    # В курсе Ролики для бизнеса — выдаём ролик + оплата
     if course_key == "business":
         remember(await call.message.answer(
             "Смотри вступление 👇",
@@ -395,7 +404,53 @@ async def start_payment(call: types.CallbackQuery):
             BUSINESS_START_VIDEO_ID,
             reply_markup=types.InlineKeyboardMarkup(
                 inline_keyboard=[
-                    [types.InlineKeyboardButton(text="Приобрести за 14900 ₽ вместо 29000 ₽", callback_data="buy_business")],
+                    [types.InlineKeyboardButton(text="Скачать бесплатные SFX Звуки 🎧", url=SFX_LINK)],
+                    [types.InlineKeyboardButton(text="Приобрести за 14900 ₽ вместо 29000 ₽", url=PAY_BUSINESS)],
+                    [types.InlineKeyboardButton(text="← К выбору", callback_data="menu_courses")],
+                ]
+            ),
+        ))
+        await call.answer()
+        return
+
+    # Speed Ramp
+    if course_key == "speed_ramp":
+        remember(await call.message.answer(
+            "Полная база монтажа: оборудование, Premiere Pro и After Effects от и до + сама съёмка.",
+            reply_markup=types.InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [types.InlineKeyboardButton(text="Скачать бесплатные SFX Звуки 🎧", url=SFX_LINK)],
+                    [types.InlineKeyboardButton(text="Приобрести за 9900 ₽", url=PAY_SPEED)],
+                    [types.InlineKeyboardButton(text="← К выбору", callback_data="menu_courses")],
+                ]
+            ),
+        ))
+        await call.answer()
+        return
+
+    # Комбо
+    if course_key == "combo":
+        remember(await call.message.answer(
+            "От 0 до профи за 20 уроков: оборудование, настройка камеры, сценарий, логика монтажа и съёмка.",
+            reply_markup=types.InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [types.InlineKeyboardButton(text="Скачать бесплатные SFX Звуки 🎧", url=SFX_LINK)],
+                    [types.InlineKeyboardButton(text="Приобрести за 19900 ₽", url=PAY_COMBO)],
+                    [types.InlineKeyboardButton(text="← К выбору", callback_data="menu_courses")],
+                ]
+            ),
+        ))
+        await call.answer()
+        return
+
+    # Комбо + личное наставничество
+    if course_key == "combo_plus":
+        remember(await call.message.answer(
+            "Личное наставничество: 4 созвона со мной, разбор твоих работ и ответы на вопросы. Напиши мне — обсудим всё лично.",
+            reply_markup=types.InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [types.InlineKeyboardButton(text="Скачать бесплатные SFX Звуки 🎧", url=SFX_LINK)],
+                    [types.InlineKeyboardButton(text="Написать Сергею 💬", url=MENTOR_LINK)],
                     [types.InlineKeyboardButton(text="← К выбору", callback_data="menu_courses")],
                 ]
             ),
@@ -404,7 +459,7 @@ async def start_payment(call: types.CallbackQuery):
         return
 
     remember(await call.message.answer(
-        "Скоро здесь появится ссылка на оплату. Загляни чуть позже 👀",
+        "Выбери курс из меню, чтобы увидеть предложение 👇",
         reply_markup=types.InlineKeyboardMarkup(
             inline_keyboard=[
                 [types.InlineKeyboardButton(text="← К выбору", callback_data="menu_courses")],
