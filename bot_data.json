@@ -1,0 +1,30 @@
+{
+  "users": {
+    "1097975397": {
+      "name": "Alina Slava",
+      "username": "alinaslava",
+      "approved": false
+    },
+    "707673105": {
+      "name": "Сергей Василенко",
+      "username": "Vssergo",
+      "approved": false,
+      "course": "business"
+    }
+  },
+  "pending": [],
+  "selections": {
+    "707673105": "Ролики для бизнеса"
+  },
+  "msgs": {
+    "707673105": [
+      203,
+      204,
+      205,
+      206
+    ],
+    "111111111": [
+      1030
+    ]
+  }
+}
