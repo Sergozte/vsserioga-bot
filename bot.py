@@ -4,6 +4,7 @@ import os
 import sys
 import logging
 import traceback
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
@@ -148,6 +149,13 @@ def load_data():
     data.setdefault("users", {})
     data.setdefault("selections", {})
     data.setdefault("msgs", {})
+    data.setdefault("stats", {
+        "unique_users": 0,      # уникальные /start
+        "course_picks": 0,      # всего выборов курса
+        "buy_clicks": 0,        # нажатий «Приобрести»
+        "first_at": None,
+        "last_at": None,
+    })
     return data
 
 
@@ -158,7 +166,8 @@ def save_data(data):
 
 def get_or_create_user(data, message: types.Message):
     uid = str(message.from_user.id)
-    if uid not in data["users"]:
+    is_new = uid not in data["users"]
+    if is_new:
         data["users"][uid] = {
             "name": message.from_user.full_name or message.from_user.username or uid,
             "username": message.from_user.username,
@@ -166,7 +175,7 @@ def get_or_create_user(data, message: types.Message):
             "course": None,
         }
         save_data(data)
-    return uid
+    return uid, is_new
 
 
 # Трекинг сообщений бота: chat_id -> [message_id], хранится в bot_data.json
@@ -196,7 +205,19 @@ async def clear_chat(chat_id: int):
 @dp.message(Command("start"))
 async def start(message: types.Message):
     data = load_data()
-    get_or_create_user(data, message)
+    uid, is_new = get_or_create_user(data, message)
+    if is_new:
+        data["stats"]["unique_users"] += 1
+        data["stats"]["last_at"] = datetime.now(timezone.utc).isoformat()
+        if data["stats"]["first_at"] is None:
+            data["stats"]["first_at"] = data["stats"]["last_at"]
+        save_data(data)
+        tag = f"@{message.from_user.username}" if message.from_user.username else (message.from_user.full_name or uid)
+        logging.info("Новый пользователь: %s (id: %s)", tag, uid)
+        try:
+            await notify_admin(f"🎉 Новый посетитель бота: {tag} (id: {uid})")
+        except Exception:
+            pass
     kb = types.InlineKeyboardMarkup(
         inline_keyboard=[
             [types.InlineKeyboardButton(text=LEARN_BUTTON_TEXT, callback_data="menu_courses")]
@@ -263,6 +284,7 @@ async def course_selected(call: types.CallbackQuery):
         return
     user["course"] = key
     data["selections"][uid] = title
+    data["stats"]["course_picks"] += 1
     save_data(data)
 
     tag = f"@{user['username']}" if user["username"] else user["name"]
@@ -399,6 +421,7 @@ async def buy_business(call: types.CallbackQuery):
     user = data["users"].get(uid) or {}
     tag = f"@{user['username']}" if user.get("username") else (user.get("name") or uid)
     data["selections"][uid] = "Ролики для бизнеса (оплата)"
+    data["stats"]["buy_clicks"] += 1
     if user:
         user["approved"] = True
     save_data(data)
@@ -461,6 +484,27 @@ async def users(message: types.Message):
     await message.answer("\n".join(lines))
 
 
+@dp.message(Command("stats"))
+async def stats(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    data = load_data()
+    s = data["stats"]
+    lines = [
+        "📊 Статистика бота:",
+        f"👥 Уникальных посетителей: {s['unique_users']}",
+        f"🎯 Выборов курса: {s['course_picks']}",
+        f"💳 Нажатий «Приобрести»: {s['buy_clicks']}",
+    ]
+    if s.get("first_at"):
+        lines.append(f"Первый визит: {s['first_at'][:16].replace('T', ' ')}")
+    if s.get("last_at"):
+        lines.append(f"Последний визит: {s['last_at'][:16].replace('T', ' ')}")
+    if data.get("stats_updated_at"):
+        lines.append(f"Обновлено: {data['stats_updated_at']}")
+    await message.answer("\n".join(lines))
+
+
 @dp.message(Command("approve"))
 async def approve(message: types.Message):
     if message.from_user.id != ADMIN_ID:
@@ -502,7 +546,7 @@ async def any_message(message: types.Message):
     if message.from_user.id == ADMIN_ID:
         return
     data = load_data()
-    uid = get_or_create_user(data, message)
+    uid, is_new = get_or_create_user(data, message)
     user = data["users"][uid]
     tag = f"@{user['username']}" if user["username"] else (user["name"] or uid)
     await bot.send_message(
